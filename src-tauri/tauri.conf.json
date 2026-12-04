@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "ComfyNode Sentinel",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "identifier": "com.comfynode.sentinel",
   "build": {
     "frontendDist": "loading",
@@ -27,6 +27,10 @@
     "active": true,
     "targets": "all",
     "createUpdaterArtifacts": false,
+    "publisher": "ComfyNode Sentinel",
+    "category": "DeveloperTool",
+    "shortDescription": "ComfyUI Custom Nodes, Models & Environment Manager",
+    "licenseFile": "../LICENSE",
     "resources": [
       "standalone-server/**/*"
     ],
@@ -40,6 +44,17 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
+    "windows": {
+      "nsis": {
+        "installMode": "both",
+        "displayLanguageSelector": false,
+        "installerIcon": "icons/icon.ico",
+        "headerImage": "icons/nsis-header.bmp",
+        "sidebarImage": "icons/nsis-sidebar.bmp",
+        "startMenuFolder": "ComfyNode Sentinel"
+      },
+      "wix": {}
+    },
     "linux": {
       "deb": {},
       "rpm": {}

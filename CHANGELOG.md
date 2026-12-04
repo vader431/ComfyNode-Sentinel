@@ -5,6 +5,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.7.1] - 2026-12-04
+
+### Added
+- **Desktop App Installation Wizard (`src-tauri/tauri.conf.json`, `LICENSE`, `src-tauri/icons/nsis-*.bmp`)**:
+  - Added MIT `LICENSE` and configured Tauri v2 `bundle.licenseFile`, `bundle.publisher`, `bundle.category`, `bundle.shortDescription`, and `bundle.windows.nsis` (`installMode: "both"`, `installerIcon`, `headerImage`, `sidebarImage`, `startMenuFolder`) + `bundle.windows.wix`.
+  - Updated `matchPlatformReleaseAsset` in `lib/tauri-bridge.ts` to prefer `-setup.exe` (NSIS Installation Wizard) on Windows.
+
+---
+
 ## [0.7.0] - 2026-12-04
 
 ### Added

@@ -108,8 +108,9 @@ export function matchPlatformReleaseAsset(
 
   if (platformFamily === 'windows') {
     return (
-      assets.find((a) => a.name.toLowerCase().endsWith('.msi')) ||
+      assets.find((a) => a.name.toLowerCase().endsWith('-setup.exe')) ||
       assets.find((a) => a.name.toLowerCase().endsWith('.exe')) ||
+      assets.find((a) => a.name.toLowerCase().endsWith('.msi')) ||
       null
     );
   }
