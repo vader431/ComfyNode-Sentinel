@@ -14,6 +14,7 @@ import {
   ArrowRight,
   PackageCheck,
   Camera,
+  Copy,
 } from 'lucide-react';
 import { InstalledNode, RegistryNode } from '@/types';
 import {
@@ -484,7 +485,7 @@ export function HealthDoctorView({
                 </p>
               </div>
 
-              <div className="flex items-center gap-1.5 text-xs">
+              <div className="flex items-center gap-1.5 text-xs flex-wrap">
                 {(['all', 'critical', 'warning'] as const).map((sev) => (
                   <button
                     key={sev}
@@ -498,6 +499,27 @@ export function HealthDoctorView({
                     {sev === 'all' ? 'All' : sev === 'critical' ? 'Critical' : 'Warnings'}
                   </button>
                 ))}
+                {filteredConflicts.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const md = [
+                        '# ComfyNode Sentinel — Dependency Conflict Report',
+                        '',
+                        ...filteredConflicts.map(
+                          (c) =>
+                            `- **[${c.severity.toUpperCase()}] ${c.packageName}**: ${c.recommendedResolution || c.description}`
+                        ),
+                      ].join('\n');
+                      navigator.clipboard.writeText(md);
+                    }}
+                    className="flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors"
+                    title="Copy Markdown conflict report"
+                  >
+                    <Copy className="w-3 h-3" />
+                    <span>Copy Report</span>
+                  </button>
+                )}
               </div>
             </div>
 

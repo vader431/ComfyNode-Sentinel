@@ -114,5 +114,70 @@ describe('Pre-flight Workflow VRAM Estimator', () => {
     expect(result.fitsIn8Gb).toBe(true);
     expect(result.tierRecommendation).toContain('Entry GPU');
   });
+
+  it('ignores symlinks in duplicate grouping even if hashes or names match', () => {
+    const res = analyzeModelDuplicates([
+      {
+        id: 's1',
+        fileName: 'shared.safetensors',
+        category: 'checkpoints',
+        relativePath: 'models/checkpoints/a/shared.safetensors',
+        sizeBytes: 0,
+        sizeGb: 0,
+        hash: 'symlink-shared.safetensors',
+        baseModel: 'SDXL',
+        isDuplicate: false,
+        isSymlink: true,
+      },
+      {
+        id: 's2',
+        fileName: 'shared.safetensors',
+        category: 'checkpoints',
+        relativePath: 'models/checkpoints/b/shared.safetensors',
+        sizeBytes: 0,
+        sizeGb: 0,
+        hash: 'symlink-shared.safetensors',
+        baseModel: 'SDXL',
+        isDuplicate: false,
+        isSymlink: true,
+      },
+    ]);
+    expect(res.duplicateGroups).toHaveLength(0);
+    expect(res.potentialSavingsGb).toBe(0);
+  });
+
+  it('estimates Wan2.1, Qwen, and SD2.1 VRAM requirements', () => {
+    const wan = estimateVramRequirements({
+      baseModel: 'Wan2.1',
+      quantization: 'fp8',
+      resolution: '1024x1024',
+      batchSize: 1,
+      loraCount: 0,
+      controlNetCount: 0,
+    });
+    expect(wan.baseWeightsVramGb).toBe(15.8);
+    expect(wan.fitsIn24Gb).toBe(true);
+
+    const qwen = estimateVramRequirements({
+      baseModel: 'Qwen',
+      quantization: 'q4',
+      resolution: '1024x1024',
+      batchSize: 1,
+      loraCount: 1,
+      controlNetCount: 0,
+    });
+    expect(qwen.baseWeightsVramGb).toBe(11.5);
+    expect(qwen.fitsIn16Gb).toBe(true);
+
+    const sd21 = estimateVramRequirements({
+      baseModel: 'SD2.1',
+      quantization: 'fp16',
+      resolution: '768x768',
+      batchSize: 1,
+      loraCount: 0,
+      controlNetCount: 0,
+    });
+    expect(sd21.fitsIn8Gb).toBe(true);
+  });
 });
 

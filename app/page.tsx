@@ -741,6 +741,22 @@ function SentinelWorkspace() {
     );
   };
 
+  const handleClearPipQueue = () => {
+    setPipQueue((prev) => {
+      const next = prev.filter((item) => item.status === 'running');
+      StorageService.setPipQueue(next);
+      return next;
+    });
+  };
+
+  const handleRemovePipJob = (jobId: string) => {
+    setPipQueue((prev) => {
+      const next = prev.filter((item) => item.id !== jobId || item.status === 'running');
+      StorageService.setPipQueue(next);
+      return next;
+    });
+  };
+
   const processPipQueue = async (queueId: string, requirements: string[]) => {
     if (requirements.length === 0) {
       setPipQueue((prev) =>
@@ -1585,6 +1601,8 @@ function SentinelWorkspace() {
                 onClearLogs={clearLogs}
                 onEnqueuePip={handleEnqueuePip}
                 onResolveShield={handleResolveShield}
+                onClearPipQueue={handleClearPipQueue}
+                onRemovePipJob={handleRemovePipJob}
                 onRollbackTransaction={handleRollbackTransaction}
                 onDisableNodeFolder={(folderName) => {
                   const match = nodes.find(

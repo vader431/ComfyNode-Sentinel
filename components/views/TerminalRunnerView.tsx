@@ -36,6 +36,8 @@ interface TerminalRunnerViewProps {
   onClearLogs: () => void;
   onEnqueuePip: (nodeName: string, requirements: string[]) => void;
   onResolveShield: (queueItemId: string, stripTorch: boolean) => void;
+  onClearPipQueue?: () => void;
+  onRemovePipJob?: (jobId: string) => void;
   onDisableNodeFolder?: (folderName: string) => void;
   onRollbackTransaction?: (txId: string) => void;
   autoTorchShield: boolean;
@@ -53,6 +55,8 @@ export function TerminalRunnerView({
   onClearLogs,
   onEnqueuePip,
   onResolveShield,
+  onClearPipQueue,
+  onRemovePipJob,
   onDisableNodeFolder,
   onRollbackTransaction,
   autoTorchShield,
@@ -222,6 +226,15 @@ export function TerminalRunnerView({
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      navigator.clipboard.writeText(`${diag.title}\n${diag.detail}`)
+                    }
+                    className="px-2.5 py-1 rounded-md text-[11px] font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors"
+                  >
+                    Copy Traceback
+                  </button>
                   {diag.suggestedPipPackage && (
                     <button
                       type="button"
@@ -396,7 +409,7 @@ export function TerminalRunnerView({
 
           <div className="flex-1 p-4 font-mono text-xs overflow-y-auto space-y-1.5 leading-relaxed selection:bg-indigo-500/30">
             {displayedLogs.map((log) => {
-              let colorClass = 'text-slate-300';
+              let colorClass = 'text-slate-100';
               if (log.type === 'stderr') colorClass = 'text-rose-400 font-semibold';
               if (log.type === 'shield') colorClass = 'text-amber-400 font-semibold';
               if (log.type === 'info') colorClass = 'text-indigo-400';
@@ -461,9 +474,22 @@ export function TerminalRunnerView({
                   Sequential Pip Queue (FIFO)
                 </h3>
               </div>
-              <span className="text-[11px] font-mono text-slate-400">
-                {pipQueue.length} jobs
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-mono text-slate-400">
+                  {pipQueue.length} jobs
+                </span>
+                {onClearPipQueue && pipQueue.some((item) => item.status !== 'running') && (
+                  <button
+                    type="button"
+                    onClick={onClearPipQueue}
+                    className="flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 transition-colors"
+                    title="Clear all non-running jobs from queue"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                    <span>Clear</span>
+                  </button>
+                )}
+              </div>
             </div>
 
             <p className="text-[11px] text-slate-400 mt-2 leading-relaxed">
@@ -479,16 +505,16 @@ export function TerminalRunnerView({
                 pipQueue.map((item) => (
                   <div
                     key={item.id}
-                    className="flex items-center justify-between p-2.5 rounded-lg border border-slate-800 bg-slate-950 text-xs"
+                    className="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-slate-800 bg-slate-950 text-xs"
                   >
-                    <div>
-                      <div className="font-semibold text-slate-200">{item.nodeName}</div>
+                    <div className="min-w-0">
+                      <div className="font-semibold text-slate-200 truncate">{item.nodeName}</div>
                       <div className="text-[10px] text-slate-500 font-mono">
                         {item.requirements.length} dependencies
                       </div>
                     </div>
 
-                    <div>
+                    <div className="flex items-center gap-2 shrink-0">
                       {item.status === 'queued' && (
                         <span className="text-[10px] text-slate-400 font-mono">Queued</span>
                       )}
@@ -507,6 +533,17 @@ export function TerminalRunnerView({
                       )}
                       {item.status === 'failed' && (
                         <span className="text-[10px] text-rose-400 font-mono">Failed</span>
+                      )}
+                      {onRemovePipJob && item.status !== 'running' && (
+                        <button
+                          type="button"
+                          onClick={() => onRemovePipJob(item.id)}
+                          className="p-0.5 rounded text-slate-500 hover:text-slate-200 hover:bg-slate-800 transition-colors"
+                          title="Remove job from queue"
+                          aria-label={`Remove ${item.nodeName} from queue`}
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
                       )}
                     </div>
                   </div>

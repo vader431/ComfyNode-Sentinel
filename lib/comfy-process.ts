@@ -180,9 +180,16 @@ export async function startComfyProcess(
     }
   });
 
+const COMFY_ERROR_LINE_RE =
+  /\b(traceback|error:|exception:|import failed|modulenotfounderror|cuda out of memory|fatal|critical|\[error\])\b/i;
+
+function classifyComfyStderrLine(line: string): 'stderr' | 'stdout' {
+  return COMFY_ERROR_LINE_RE.test(line) ? 'stderr' : 'stdout';
+}
+
   child.stderr?.on('data', (chunk: Buffer) => {
     for (const line of chunk.toString('utf-8').split(/\r?\n/)) {
-      if (line.trim()) appendLog('stderr', line);
+      if (line.trim()) appendLog(classifyComfyStderrLine(line), line);
     }
   });
 

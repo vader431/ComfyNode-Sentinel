@@ -15,7 +15,7 @@ export function analyzeModelDuplicates(models: ModelAsset[]): ModelDeduplication
   const groupsByHash = new Map<string, ModelAsset[]>();
 
   for (const model of models) {
-    if (!model.hash) continue;
+    if (model.isSymlink || !model.hash || model.sizeBytes <= 0) continue;
     const existing = groupsByHash.get(model.hash) || [];
     existing.push(model);
     groupsByHash.set(model.hash, existing);
@@ -72,17 +72,29 @@ export function estimateVramRequirements(params: VramEstimationParams): VramEsti
       else weightsGb = 8.4;
       break;
     case 'SD1.5':
+    case 'SD2.1':
       if (quantization === 'fp8' || quantization === 'q4') weightsGb = 1.5;
-      else weightsGb = 2.5;
+      else weightsGb = baseModel === 'SD2.1' ? 2.8 : 2.5;
       break;
     case 'SD3':
-      if (quantization === 'fp8') weightsGb = 6.2;
+      if (quantization === 'q4') weightsGb = 4.5;
+      else if (quantization === 'fp8') weightsGb = 6.2;
       else weightsGb = 11.0;
       break;
     case 'HunyuanVideo':
       if (quantization === 'q4') weightsGb = 9.8;
       else if (quantization === 'fp8') weightsGb = 16.5;
       else weightsGb = 31.0;
+      break;
+    case 'Wan2.1':
+      if (quantization === 'q4') weightsGb = 9.2;
+      else if (quantization === 'fp8') weightsGb = 15.8;
+      else weightsGb = 29.5;
+      break;
+    case 'Qwen':
+      if (quantization === 'q4') weightsGb = 11.5;
+      else if (quantization === 'fp8') weightsGb = 21.0;
+      else weightsGb = 40.5;
       break;
     default:
       weightsGb = 4.0;
@@ -107,11 +119,21 @@ export function estimateVramRequirements(params: VramEstimationParams): VramEsti
   const activationsGb = Number((activationPerBatchGb * Math.max(1, batchSize)).toFixed(2));
 
   // 3. LoRAs
-  const loraMultiplier = baseModel === 'Flux.1' ? 0.6 : baseModel === 'SDXL' ? 0.35 : 0.15;
+  const loraMultiplier =
+    baseModel === 'Flux.1' || baseModel === 'Qwen' || baseModel === 'Wan2.1' || baseModel === 'HunyuanVideo'
+      ? 0.6
+      : baseModel === 'SDXL'
+        ? 0.35
+        : 0.15;
   const loraGb = Number((loraCount * loraMultiplier).toFixed(2));
 
   // 4. ControlNets
-  const controlNetMultiplier = baseModel === 'Flux.1' ? 2.2 : baseModel === 'SDXL' ? 1.4 : 0.7;
+  const controlNetMultiplier =
+    baseModel === 'Flux.1' || baseModel === 'Qwen' || baseModel === 'Wan2.1' || baseModel === 'HunyuanVideo'
+      ? 2.2
+      : baseModel === 'SDXL'
+        ? 1.4
+        : 0.7;
   const controlNetGb = Number((controlNetCount * controlNetMultiplier).toFixed(2));
 
   // 5. Runtime overhead (CUDA allocator buffers, VAE decode context)

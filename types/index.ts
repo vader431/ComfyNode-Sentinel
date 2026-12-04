@@ -182,8 +182,30 @@ export interface DependencyConflict {
   recommendedResolution: string;
 }
 
-export type ModelCategory = 'checkpoints' | 'loras' | 'controlnet' | 'vae' | 'upscale_models';
-export type BaseModelFamily = 'Flux.1' | 'SDXL' | 'SD1.5' | 'SD3' | 'HunyuanVideo' | 'Unknown';
+export type ModelCategory =
+  | 'checkpoints'
+  | 'loras'
+  | 'controlnet'
+  | 'vae'
+  | 'upscale_models'
+  | 'unet'
+  | 'diffusion_models'
+  | 'clip'
+  | 'text_encoders';
+
+export type BaseModelFamily =
+  | 'Flux.1'
+  | 'SDXL'
+  | 'SD1.5'
+  | 'SD2.1'
+  | 'SD3'
+  | 'HunyuanVideo'
+  | 'Wan2.1'
+  | 'Qwen'
+  | 'Upscaler'
+  | 'VAE'
+  | 'TextEncoder'
+  | 'Unknown';
 
 export interface ModelAsset {
   id: string;

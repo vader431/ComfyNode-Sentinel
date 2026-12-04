@@ -20,6 +20,7 @@ import { RegistryNode, InstalledNode, UpdateTransaction } from '@/types';
 import { COMMUNITY_REGISTRY } from '@/lib/default-data';
 import { generateGitBisectScript } from '@/lib/transaction-history';
 import { createInstalledNodeMatcher } from '@/lib/registry-match';
+import { nativeOpenExternalUrl } from '@/lib/tauri-bridge';
 
 type ActionResult = { ok: boolean; message: string } | void;
 
@@ -63,6 +64,14 @@ export function RegistryView({
   const mode = initialSubTab;
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [installFilter, setInstallFilter] = useState<'all' | 'not_installed' | 'installed'>('all');
+  const [sortBy, setSortBy] = useState<'default' | 'stars' | 'name'>('default');
+  const [visibleLimit, setVisibleLimit] = useState(60);
+  const loadMoreRef = React.useRef<HTMLDivElement | null>(null);
+  const [updatesSearch, setUpdatesSearch] = useState('');
+  const [updatesStatusFilter, setUpdatesStatusFilter] = useState<
+    'all' | 'update' | 'uptodate' | 'nogit'
+  >('all');
   const [showUrlModal, setShowUrlModal] = useState(false);
   const [showBatchModal, setShowBatchModal] = useState(false);
   const [showHistoryModal, setShowHistoryModal] = useState(false);
@@ -84,8 +93,6 @@ export function RegistryView({
   const [batchText, setBatchText] = useState(
     `# ComfyUI Custom Nodes Batch List\nhttps://github.com/rgthree/rgthree-comfy.git\nhttps://github.com/crystian/ComfyUI-Crystools.git\n# https://github.com/kijai/ComfyUI-SUPIR.git (Heavy upscaler)`
   );
-
-  const categories = Array.from(new Set(COMMUNITY_REGISTRY.map((r) => r.category)));
 
   // Match registry nodes against installed nodes (normalized URL + folderName fallback)
   const matchInstalledNode = React.useMemo(
@@ -125,18 +132,75 @@ export function RegistryView({
     return merged;
   }, [syncedNodes]);
 
-  const filteredRegistry = combinedRegistry.filter((node) => {
-    if (selectedCategory !== 'all' && node.category !== selectedCategory) return false;
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      const matchName = node.name.toLowerCase().includes(q);
-      const matchDesc = node.description.toLowerCase().includes(q);
-      const matchAuthor = node.author.toLowerCase().includes(q);
-      const matchClasses = node.nodeClasses.some((c) => c.toLowerCase().includes(q));
-      if (!matchName && !matchDesc && !matchAuthor && !matchClasses) return false;
+  const categories = React.useMemo(
+    () => Array.from(new Set(combinedRegistry.map((r) => r.category))).sort(),
+    [combinedRegistry]
+  );
+
+  const filteredRegistry = React.useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = combinedRegistry.filter((node) => {
+      if (selectedCategory !== 'all' && node.category !== selectedCategory) return false;
+      if (installFilter !== 'all') {
+        const isInst = Boolean(matchInstalledNode(node));
+        if (installFilter === 'installed' && !isInst) return false;
+        if (installFilter === 'not_installed' && isInst) return false;
+      }
+      if (q) {
+        const matchName = node.name.toLowerCase().includes(q);
+        const matchDesc = node.description.toLowerCase().includes(q);
+        const matchAuthor = node.author.toLowerCase().includes(q);
+        const matchClasses = node.nodeClasses.some((c) => c.toLowerCase().includes(q));
+        if (!matchName && !matchDesc && !matchAuthor && !matchClasses) return false;
+      }
+      return true;
+    });
+
+    if (sortBy === 'stars') {
+      return [...list].sort((a, b) => (b.stars || 0) - (a.stars || 0));
     }
-    return true;
-  });
+    if (sortBy === 'name') {
+      return [...list].sort((a, b) => a.name.localeCompare(b.name));
+    }
+    return list;
+  }, [combinedRegistry, selectedCategory, installFilter, searchQuery, sortBy, matchInstalledNode]);
+
+  const visibleRegistry = React.useMemo(
+    () => filteredRegistry.slice(0, visibleLimit),
+    [filteredRegistry, visibleLimit]
+  );
+
+  React.useEffect(() => {
+    if (mode !== 'browse') return;
+    const el = loadMoreRef.current;
+    if (!el || visibleLimit >= filteredRegistry.length) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setVisibleLimit((prev) => Math.min(filteredRegistry.length, prev + 60));
+        }
+      },
+      { rootMargin: '300px' }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [mode, visibleLimit, filteredRegistry.length]);
+
+  const filteredUpdatesNodes = React.useMemo(() => {
+    const q = updatesSearch.trim().toLowerCase();
+    return installedNodes.filter((n) => {
+      if (updatesStatusFilter === 'update' && (!n.gitUrl || !n.hasUpdate)) return false;
+      if (updatesStatusFilter === 'uptodate' && (!n.gitUrl || n.hasUpdate)) return false;
+      if (updatesStatusFilter === 'nogit' && Boolean(n.gitUrl)) return false;
+      if (q) {
+        return (
+          n.folderName.toLowerCase().includes(q) ||
+          n.cleanDisplayName.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [installedNodes, updatesSearch, updatesStatusFilter]);
 
   const handleSyncRegistry = async () => {
     setBusyAction('sync');
@@ -380,14 +444,20 @@ export function RegistryView({
               type="text"
               placeholder="Search registry by name, author, or class..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setVisibleLimit(60);
+              }}
               className="w-full pl-9 pr-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
             />
           </div>
 
           <select
             value={selectedCategory}
-            onChange={(e) => setSelectedCategory(e.target.value)}
+            onChange={(e) => {
+              setSelectedCategory(e.target.value);
+              setVisibleLimit(60);
+            }}
             className="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-300 focus:outline-none focus:border-indigo-500"
           >
             <option value="all">All Categories</option>
@@ -397,16 +467,42 @@ export function RegistryView({
               </option>
             ))}
           </select>
+
+          <select
+            value={installFilter}
+            onChange={(e) => {
+              setInstallFilter(e.target.value as 'all' | 'not_installed' | 'installed');
+              setVisibleLimit(60);
+            }}
+            className="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-300 focus:outline-none focus:border-indigo-500"
+          >
+            <option value="all">All Status</option>
+            <option value="not_installed">Not Installed</option>
+            <option value="installed">Installed</option>
+          </select>
+
+          <select
+            value={sortBy}
+            onChange={(e) => {
+              setSortBy(e.target.value as 'default' | 'stars' | 'name');
+              setVisibleLimit(60);
+            }}
+            className="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-300 focus:outline-none focus:border-indigo-500"
+          >
+            <option value="default">Sort: Featured</option>
+            <option value="stars">Sort: Most Stars</option>
+            <option value="name">Sort: Name A–Z</option>
+          </select>
         </div>
 
         <div className="text-xs text-slate-400 font-mono">
-          Showing {filteredRegistry.length} community nodes
+          Showing {visibleRegistry.length} of {filteredRegistry.length} community nodes
         </div>
       </div>
 
       {/* Registry Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {filteredRegistry.map((node) => {
+        {visibleRegistry.map((node) => {
           const installedMatch = matchInstalledNode(node);
           const installed = Boolean(installedMatch);
           const isDisabled = installedMatch ? !installedMatch.enabled : false;
@@ -484,15 +580,14 @@ export function RegistryView({
 
               {/* Bottom Actions */}
               <div className="flex items-center justify-between pt-4 mt-4 border-t border-slate-800/80">
-                <a
-                  href={node.gitUrl}
-                  target="_blank"
-                  rel="noreferrer"
+                <button
+                  type="button"
+                  onClick={() => void nativeOpenExternalUrl(node.gitUrl)}
                   className="flex items-center gap-1 text-slate-500 hover:text-slate-300 text-xs transition-colors"
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
                   <span>GitHub</span>
-                </a>
+                </button>
 
                 {installed ? (
                   <div className="flex items-center gap-1 text-emerald-400 text-xs font-medium font-mono">
@@ -523,6 +618,20 @@ export function RegistryView({
           );
         })}
           </div>
+
+          {visibleLimit < filteredRegistry.length && (
+            <div ref={loadMoreRef} className="flex flex-col items-center gap-2 py-4">
+              <button
+                type="button"
+                onClick={() =>
+                  setVisibleLimit((prev) => Math.min(filteredRegistry.length, prev + 60))
+                }
+                className="px-4 py-1.5 rounded-lg text-xs font-mono text-slate-300 bg-slate-900 hover:bg-slate-800 border border-slate-800 transition-colors"
+              >
+                Load More ({filteredRegistry.length - visibleLimit} remaining)
+              </button>
+            </div>
+          )}
         </>
       )}
 
@@ -598,10 +707,36 @@ export function RegistryView({
 
           {/* Per-Node Update Table */}
           <div className="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-800">
-              <h3 className="text-sm font-semibold text-white">
-                Repository Upstream Status
-              </h3>
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-800">
+              <div className="flex flex-wrap items-center gap-3">
+                <h3 className="text-sm font-semibold text-white">
+                  Repository Upstream Status
+                </h3>
+                <div className="relative w-full sm:w-52">
+                  <Search className="absolute left-2.5 top-2 w-3.5 h-3.5 text-slate-500" />
+                  <input
+                    type="text"
+                    value={updatesSearch}
+                    onChange={(e) => setUpdatesSearch(e.target.value)}
+                    placeholder="Filter repositories..."
+                    className="w-full pl-8 pr-2.5 py-1 rounded-md bg-slate-950 border border-slate-800 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+                <select
+                  value={updatesStatusFilter}
+                  onChange={(e) =>
+                    setUpdatesStatusFilter(
+                      e.target.value as 'all' | 'update' | 'uptodate' | 'nogit'
+                    )
+                  }
+                  className="px-2.5 py-1 rounded-md bg-slate-950 border border-slate-800 text-xs text-slate-300 focus:outline-none focus:border-indigo-500"
+                >
+                  <option value="all">All ({installedNodes.length})</option>
+                  <option value="update">Updates Available ({updatesAvailableCount})</option>
+                  <option value="uptodate">Up to date</option>
+                  <option value="nogit">No .git</option>
+                </select>
+              </div>
               <div className="flex items-center gap-2">
                 <button
                   onClick={handleCheckUpdatesClick}
@@ -641,7 +776,7 @@ export function RegistryView({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-800/70">
-                    {installedNodes.map((n) => {
+                    {filteredUpdatesNodes.map((n) => {
                       const latestTx = transactions.find(
                         (tx) => tx.nodeFolderName === n.folderName && tx.status === 'applied'
                       );

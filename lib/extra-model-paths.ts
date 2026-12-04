@@ -13,6 +13,10 @@ const SUPPORTED_CATEGORIES = new Set<ModelCategory>([
   'controlnet',
   'vae',
   'upscale_models',
+  'unet',
+  'diffusion_models',
+  'clip',
+  'text_encoders',
 ]);
 
 /**

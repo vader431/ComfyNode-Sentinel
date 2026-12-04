@@ -5,6 +5,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.7.0] - 2026-12-04
+
+### Added
+- **Binary Header Model Classification (`lib/model-classifier.ts`, `app/api/models/scan/route.ts`)**:
+  - Inspects `.safetensors` JSON headers (metadata + tensor keys/shapes) and `.gguf` headers (capped at 512 KB / 64 KB) to accurately classify `SDXL` (including Pony/Illustrious/NoobAI), `SD1.5`, `SD2.1`, `SD3`, `Flux.1`, `HunyuanVideo`, `Wan2.1`, `Qwen` (including `2509`/`2512`/`Qwen2.5`), `Upscaler`, `VAE`, and `TextEncoder`.
+  - Expanded model scanning to `unet`, `diffusion_models`, `clip`, and `text_encoders` (plus symlinked subdirectories), and added `Wan2.1`, `Qwen`, and `SD2.1` presets to the Pre-flight VRAM Estimator.
+- **Sequential Pip Queue Clear & Remove (`components/views/TerminalRunnerView.tsx`, `app/page.tsx`)**:
+  - Added a **Clear** button to remove all non-running pip jobs and per-row remove buttons.
+- **Browse, Updates, Pre-Flight, Inspector & Health Doctor Enhancements**:
+  - Added `IntersectionObserver` autoload on scroll (60-card chunks), dynamic synced categories, Installed/Not Installed filter, and Stars/Name sorting to **Install & Browse** (`RegistryView`).
+  - Added repository search & status filter (`All`, `Updates Available`, `Up to date`, `No .git`) to **Node Updates & Rollback**.
+  - Wired synced 6,055+ ComfyUI-Manager nodes and expanded ComfyUI core built-in node detection in **Missing Nodes / Pre-Flight** (`ProfilesView`), plus **Copy Missing List** and object URL cleanup.
+  - Added **Copy Folder** (`custom_nodes/<folder>`) in `InspectorView`, **Copy Report** (Markdown) in `HealthDoctorView`, and **Copy Traceback** in `TerminalRunnerView`.
+
+### Fixed
+- **ComfyUI Loading Output Color (`lib/comfy-process.ts`, `components/ConsoleDrawer.tsx`, `components/views/TerminalRunnerView.tsx`)**:
+  - Classified normal ComfyUI startup/model-loading `stderr` output as `stdout` (`text-slate-100` white) while keeping actual errors and tracebacks red.
+- **Symlink Duplicate False-Positives (`app/api/models/scan/route.ts`, `lib/model-manager.ts`)**:
+  - Excluded symlinks from duplicate hash grouping.
+- **Tauri External Links (`components/views/RegistryView.tsx`, `components/views/InspectorView.tsx`)**:
+  - Switched GitHub links to `nativeOpenExternalUrl` so they open in the OS browser inside Tauri v2 desktop builds.
+
+---
+
 ## [0.6.3] - 2026-11-20
 
 ### Fixed

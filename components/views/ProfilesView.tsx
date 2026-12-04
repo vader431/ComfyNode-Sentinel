@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import {
   Sparkles,
   Zap,
@@ -14,10 +14,13 @@ import {
   ArrowRight,
   Trash2,
   FileCode2,
+  Copy,
+  Check,
 } from 'lucide-react';
 import {
   WorkspaceProfile,
   InstalledNode,
+  RegistryNode,
   WorkflowInspectionResult,
   WorkflowModelReference,
 } from '@/types';
@@ -61,7 +64,46 @@ export function ProfilesView({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [pastedWorkflowJson, setPastedWorkflowJson] = useState('');
   const [showJsonPaste, setShowJsonPaste] = useState(false);
+  const [syncedRegistry, setSyncedRegistry] = useState<RegistryNode[]>([]);
+  const [copiedMissing, setCopiedMissing] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/registry/sync')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data && Array.isArray(data.nodes)) {
+          setSyncedRegistry(data.nodes);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (previewImageUrl) URL.revokeObjectURL(previewImageUrl);
+    };
+  }, [previewImageUrl]);
+
+  const combinedRegistry = React.useMemo(() => {
+    if (syncedRegistry.length === 0) return COMMUNITY_REGISTRY;
+    const seen = new Set(
+      COMMUNITY_REGISTRY.map((n) => n.gitUrl.replace(/\.git$/i, '').toLowerCase())
+    );
+    const merged = [...COMMUNITY_REGISTRY];
+    for (const node of syncedRegistry) {
+      const key = node.gitUrl.replace(/\.git$/i, '').toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        merged.push(node);
+      }
+    }
+    return merged;
+  }, [syncedRegistry]);
 
   const getProfileIcon = (iconName: string) => {
     switch (iconName) {
@@ -111,18 +153,51 @@ export function ProfilesView({
     // Built-in ComfyUI standard nodes
     const builtInNodes = new Set([
       'KSampler',
+      'KSamplerAdvanced',
+      'SamplerCustom',
+      'SamplerCustomAdvanced',
+      'BasicGuider',
+      'CFGGuider',
       'CheckpointLoaderSimple',
+      'CheckpointLoader',
+      'VAELoader',
+      'LoraLoader',
+      'LoraLoaderModelOnly',
+      'ControlNetLoader',
+      'ControlNetApply',
+      'ControlNetApplyAdvanced',
+      'UNETLoader',
+      'DualCLIPLoader',
+      'CLIPLoader',
+      'CLIPVisionLoader',
+      'CLIPVisionEncode',
       'CLIPTextEncode',
+      'CLIPSetLastLayer',
       'VAEDecode',
       'VAEEncode',
       'EmptyLatentImage',
+      'EmptySD3LatentImage',
+      'LatentUpscale',
+      'LatentUpscaleBy',
+      'ImageScale',
+      'ImageScaleBy',
+      'UpscaleModelLoader',
+      'ImageUpscaleWithModel',
       'SaveImage',
       'PreviewImage',
       'LoadImage',
-      'CLIPSetLastLayer',
+      'LoadImageMask',
       'ConditioningCombine',
       'ConditioningAverage',
+      'ConditioningZeroOut',
+      'ConditioningSetArea',
       'SetLatentNoiseMask',
+      'FluxGuidance',
+      'ModelSamplingFlux',
+      'ModelSamplingSD3',
+      'Reroute',
+      'Note',
+      'PrimitiveNode',
     ]);
 
     for (const className of classNames) {
@@ -149,7 +224,7 @@ export function ProfilesView({
         });
       } else {
         // Try to find community registry node that provides it
-        const regMatch = COMMUNITY_REGISTRY.find(
+        const regMatch = combinedRegistry.find(
           (r) => r.nodeClasses && r.nodeClasses.includes(className)
         );
         missingNodes.push({
@@ -432,19 +507,60 @@ export function ProfilesView({
                     </div>
                   </div>
 
-                  {inspectionResult.missingNodes.length > 0 && (
-                    <button
-                      onClick={() =>
-                        onInstallMissingNodes(
-                          inspectionResult.missingNodes.map((m) => m.className)
-                        )
-                      }
-                      className="flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500 rounded-lg shadow-sm transition-colors"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>Install Missing Nodes for this Workflow</span>
-                    </button>
-                  )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {(inspectionResult.missingNodes.length > 0 ||
+                      (inspectionResult.requiredModels &&
+                        inspectionResult.requiredModels.some((m) => m.presentOnDisk === false))) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const lines: string[] = [];
+                          if (inspectionResult.missingNodes.length > 0) {
+                            lines.push('Missing Custom Nodes:');
+                            for (const m of inspectionResult.missingNodes) {
+                              lines.push(
+                                `- ${m.className}${m.suggestedRegistryNode ? ` (${m.suggestedRegistryNode.name}: ${m.suggestedRegistryNode.gitUrl})` : ''}`
+                              );
+                            }
+                          }
+                          const missingMods = (inspectionResult.requiredModels || []).filter(
+                            (m) => m.presentOnDisk === false
+                          );
+                          if (missingMods.length > 0) {
+                            if (lines.length > 0) lines.push('');
+                            lines.push('Missing Models:');
+                            for (const m of missingMods) {
+                              lines.push(`- ${m.fileName} (${m.modelType})`);
+                            }
+                          }
+                          navigator.clipboard.writeText(lines.join('\n'));
+                          setCopiedMissing(true);
+                          setTimeout(() => setCopiedMissing(false), 2000);
+                        }}
+                        className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-200 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg transition-colors"
+                      >
+                        {copiedMissing ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-400" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )}
+                        <span>{copiedMissing ? 'Copied' : 'Copy Missing List'}</span>
+                      </button>
+                    )}
+                    {inspectionResult.missingNodes.length > 0 && (
+                      <button
+                        onClick={() =>
+                          onInstallMissingNodes(
+                            inspectionResult.missingNodes.map((m) => m.className)
+                          )
+                        }
+                        className="flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500 rounded-lg shadow-sm transition-colors"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Install Missing Nodes for this Workflow</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {/* Missing Nodes List */}

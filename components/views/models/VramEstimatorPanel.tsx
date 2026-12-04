@@ -7,7 +7,16 @@ import type { estimateVramRequirements } from '@/lib/model-manager';
 
 type VramEstimationResult = ReturnType<typeof estimateVramRequirements>;
 
-const BASE_MODELS: BaseModelFamily[] = ['Flux.1', 'SDXL', 'SD1.5', 'SD3', 'HunyuanVideo'];
+const BASE_MODELS: BaseModelFamily[] = [
+  'Flux.1',
+  'SDXL',
+  'SD1.5',
+  'SD2.1',
+  'SD3',
+  'HunyuanVideo',
+  'Wan2.1',
+  'Qwen',
+];
 const QUANTIZATIONS: Array<{
   id: VramEstimationParams['quantization'];
   label: string;

@@ -1,22 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
-import { BaseModelFamily, ModelAsset, ModelCategory } from '@/types';
+import { ModelAsset, ModelCategory } from '@/types';
 import { computeFastFileFingerprint, expandHomeDir } from '@/lib/server-fs';
 import { parseExtraModelPathsYaml } from '@/lib/extra-model-paths';
+import { inferBaseModel } from '@/lib/model-classifier';
 
 const MODEL_EXTENSIONS = new Set(['.safetensors', '.ckpt', '.pt', '.pth', '.bin', '.gguf']);
-const CATEGORIES: ModelCategory[] = ['checkpoints', 'loras', 'controlnet', 'vae', 'upscale_models'];
-
-function inferBaseModel(fileName: string, relPath: string): BaseModelFamily {
-  const lower = `${fileName} ${relPath}`.toLowerCase();
-  if (lower.includes('flux')) return 'Flux.1';
-  if (lower.includes('hunyuan')) return 'HunyuanVideo';
-  if (lower.includes('sd3')) return 'SD3';
-  if (lower.includes('sdxl') || lower.includes('xl_') || lower.includes('_xl')) return 'SDXL';
-  if (lower.includes('1.5') || lower.includes('1-5') || lower.includes('sd15')) return 'SD1.5';
-  return 'Unknown';
-}
+const CATEGORIES: ModelCategory[] = [
+  'checkpoints',
+  'loras',
+  'controlnet',
+  'vae',
+  'upscale_models',
+  'unet',
+  'diffusion_models',
+  'clip',
+  'text_encoders',
+];
 
 export async function POST(req: NextRequest) {
   try {
@@ -48,7 +49,15 @@ export async function POST(req: NextRequest) {
         }
         for (const entry of entries) {
           const fullPath = path.join(dir, entry.name);
-          if (entry.isDirectory()) {
+          let isDir = entry.isDirectory();
+          if (!isDir && entry.isSymbolicLink()) {
+            try {
+              isDir = fs.statSync(fullPath).isDirectory();
+            } catch {
+              isDir = false;
+            }
+          }
+          if (isDir) {
             walk(fullPath, depth + 1);
             continue;
           }
@@ -77,9 +86,7 @@ export async function POST(req: NextRequest) {
             const hash =
               !isSymlink && sizeBytes > 0
                 ? computeFastFileFingerprint(fullPath, sizeBytes)
-                : isSymlink
-                  ? `symlink-${entry.name}`
-                  : '';
+                : '';
 
             scanned.push({
               id: `model-${Buffer.from(relPath).toString('base64').slice(0, 16)}`,
@@ -89,7 +96,12 @@ export async function POST(req: NextRequest) {
               sizeBytes,
               sizeGb,
               hash,
-              baseModel: inferBaseModel(entry.name, relPath),
+              baseModel: inferBaseModel({
+                fileName: entry.name,
+                relativePath: relPath,
+                category,
+                filePath: fullPath,
+              }),
               isDuplicate: false,
               isSymlink,
               symlinkTarget,

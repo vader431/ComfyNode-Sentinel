@@ -195,7 +195,7 @@ export function ConsoleDrawer({
                   ? 'text-amber-400'
                   : log.type === 'info'
                   ? 'text-sky-400'
-                  : 'text-slate-300';
+                  : 'text-slate-100';
               return (
                 <div key={log.id} className="flex items-start gap-2 leading-relaxed">
                   <span className="text-slate-600 shrink-0 tabular-nums">[{log.timestamp}]</span>

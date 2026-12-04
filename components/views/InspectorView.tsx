@@ -44,6 +44,7 @@ import {
   Pie,
 } from 'recharts';
 import { InstalledNode } from '@/types';
+import { nativeOpenExternalUrl } from '@/lib/tauri-bridge';
 
 interface CategoryChartDatum {
   category: string;
@@ -1452,16 +1453,15 @@ export function InspectorView({
 
                       {/* Git URL */}
                       <td className="py-3.5 px-4 max-w-[200px] truncate">
-                        <a
-                          href={node.gitUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="flex items-center gap-1.5 text-slate-400 hover:text-indigo-400 transition-colors"
+                        <button
+                          type="button"
+                          onClick={() => void nativeOpenExternalUrl(node.gitUrl)}
+                          className="flex items-center gap-1.5 text-slate-400 hover:text-indigo-400 transition-colors max-w-full"
                         >
                           <FolderGit2 className="w-3.5 h-3.5 shrink-0" />
                           <span className="truncate">{node.gitUrl.replace('https://github.com/', '')}</span>
                           <ExternalLink className="w-3 h-3 shrink-0 opacity-60" />
-                        </a>
+                        </button>
                       </td>
 
                       {/* Commit / Branch */}
@@ -1752,15 +1752,16 @@ export function InspectorView({
                   </button>
                 )}
                 {normalizeGitHubHref(readmeModal.node.gitUrl) && (
-                  <a
-                    href={normalizeGitHubHref(readmeModal.node.gitUrl) || '#'}
-                    target="_blank"
-                    rel="noreferrer"
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void nativeOpenExternalUrl(normalizeGitHubHref(readmeModal.node.gitUrl)!)
+                    }
                     className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/40 text-xs text-indigo-300 transition-colors"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
                     <span>GitHub</span>
-                  </a>
+                  </button>
                 )}
                 <button
                   type="button"
@@ -2012,15 +2013,26 @@ export function InspectorView({
               <div className="space-y-2 p-3.5 rounded-xl bg-slate-900/60 border border-slate-800 text-xs font-mono">
                 <div className="flex items-center justify-between">
                   <span className="text-slate-500">Repository:</span>
-                  <a
-                    href={drawerNode.gitUrl}
-                    target="_blank"
-                    rel="noreferrer"
+                  <button
+                    type="button"
+                    onClick={() => void nativeOpenExternalUrl(drawerNode.gitUrl)}
                     className="text-indigo-400 hover:text-indigo-300 flex items-center gap-1 truncate max-w-[220px]"
                   >
-                    <span>{drawerNode.gitUrl.replace('https://github.com/', '')}</span>
+                    <span className="truncate">{drawerNode.gitUrl.replace('https://github.com/', '')}</span>
                     <ExternalLink className="w-3 h-3 shrink-0" />
-                  </a>
+                  </button>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500">Folder:</span>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyCommit(`custom_nodes/${drawerNode.folderName}`)}
+                    className="flex items-center gap-1 text-slate-300 hover:text-white truncate max-w-[220px]"
+                    title="Copy custom_nodes relative path"
+                  >
+                    <span className="truncate">custom_nodes/{drawerNode.folderName}</span>
+                    <Copy className="w-3 h-3 shrink-0 opacity-70" />
+                  </button>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-slate-500">Commit:</span>

@@ -11,7 +11,18 @@ const CATEGORIES: Array<ModelCategory | 'all'> = [
   'controlnet',
   'vae',
   'upscale_models',
+  'unet',
+  'diffusion_models',
+  'clip',
+  'text_encoders',
 ];
+
+function formatCategoryLabel(cat: ModelCategory | 'all'): string {
+  if (cat === 'upscale_models') return 'upscalers';
+  if (cat === 'diffusion_models') return 'diffusion';
+  if (cat === 'text_encoders') return 'text enc';
+  return cat;
+}
 
 interface ModelInventoryTableProps {
   models: ModelAsset[];
@@ -68,7 +79,7 @@ export function ModelInventoryTable({
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              {cat === 'upscale_models' ? 'upscalers' : cat}
+              {formatCategoryLabel(cat)}
             </button>
           ))}
         </div>
@@ -109,7 +120,15 @@ export function ModelInventoryTable({
                     </span>
                   </td>
                   <td className="py-2.5 px-4">
-                    <span className="text-slate-300 font-semibold">{model.baseModel}</span>
+                    <span
+                      className={
+                        model.baseModel === 'Unknown'
+                          ? 'text-slate-500 font-normal'
+                          : 'text-slate-200 font-semibold'
+                      }
+                    >
+                      {model.baseModel}
+                    </span>
                   </td>
                   <td className="py-2.5 px-4 text-right text-slate-200 font-bold tabular-nums">
                     {model.sizeGb} GB
